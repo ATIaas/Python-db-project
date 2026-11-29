@@ -1,10 +1,9 @@
-def parse(line: str, dataset: dict[str, str]) -> None:
-    """Applies one line of the log to dataset: key:data saves the data, ?key deletes the key."""
+def parse(line: str) -> tuple[str, str | None] | None:
+    """Parses one line of the log: key:data returns (key, data), ?key returns (key, None), invalid lines return None."""
     line = line.rstrip("\n")
     if line.startswith("?"):
-        key = line[1:]
-        if key in dataset:
-            del dataset[key]
-    elif ":" in line:
+        return line[1:], None
+    if ":" in line:
         key, data = line.split(":", 1)
-        dataset[key] = data
+        return key, data
+    return None
