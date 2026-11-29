@@ -5,16 +5,16 @@ from src.modules.exceptions import DBError
 from src.modules import set as s
 
 def test_set(path, dataset):
-    """Setting a key stores it in memory and appends it to the file"""
+    """Setting a key stores it in memory and appends it to the file, setting the same data again does not write it again"""
 
+    s.set("key1", "data1", dataset, path)
     s.set("key1", "data1", dataset, path)
 
     with (open(path, 'r')) as f:
         text = f.readlines()
 
     assert dataset["key1"] == "data1", "key1 should be stored in memory"
-    assert text == ["key1:data1\n"], "The file should have key1:data1"
-    assert s.set("key1", "data1", dataset, path) == "Already exists", "Setting the same data again should not save it"
+    assert text == ["key1:data1\n"], "The file should have key1:data1 only once"
 
 @pytest.mark.parametrize("key, data", [
     ("a:b", "data1"),
