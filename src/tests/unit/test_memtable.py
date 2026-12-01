@@ -29,3 +29,12 @@ def test_is_full(size, expected):
     memtable: dict[str, str | None] = {f"key{i}": "data" for i in range(size)}
 
     assert m.is_full(memtable) == expected, "is_full should be True only at MAX_SIZE keys"
+
+def test_dump_clears(path):
+    """Dumping the memtable leaves it empty"""
+
+    memtable: dict[str, str | None] = {"key1": "data1", "key2": None}
+
+    m.dump(memtable, path)
+
+    assert memtable == {}, "The memtable should be empty after the dump"

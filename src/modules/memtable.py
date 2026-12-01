@@ -7,7 +7,7 @@ def is_full(memtable: dict[str, str | None]) -> bool:
     return len(memtable) >= MAX_SIZE
 
 def dump(memtable: dict[str, str | None], path: str) -> None:
-    """Writes the memtable to a segment file with the keys in alphabetical order. A key with None data is written as a delete."""
+    """Writes the memtable to a segment file with the keys in alphabetical order and empties it. A key with None data is written as a delete."""
     with open(path, "w") as f:
         for key in sorted(memtable):
             data = memtable[key]
@@ -15,3 +15,4 @@ def dump(memtable: dict[str, str | None], path: str) -> None:
                 f.write(delete_line(key))
             else:
                 f.write(set_line(key, data))
+    memtable.clear()
