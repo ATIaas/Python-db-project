@@ -5,13 +5,13 @@ from .log_line import set_line
 
 #I think the tmp file size exception needs to be a separate issue
 
-def consolidate(path: str, db: dict[str, str]) -> None:
+def consolidate(path: str, dataset: dict[str, str]) -> None:
     """Replaces the file atomically with the given key:data pairs."""
     dir_: str = os.path.dirname(os.path.abspath(path))
     fd, tmp = tempfile.mkstemp(dir=dir_, prefix=".consolidate-", suffix=".tmp")
     try:
         with os.fdopen(fd, "w") as f:
-            for key, data in db.items():
+            for key, data in dataset.items():
                 f.write(set_line(key, data))
             f.flush()
             os.fsync(f.fileno())            # make sure the bytes reached the disk
