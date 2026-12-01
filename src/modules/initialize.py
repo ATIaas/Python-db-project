@@ -11,5 +11,12 @@ def start_dataset(path: str) -> dict[str, str]:
             pass
         return dataset
     for line in lines:
-        parse(line, dataset)
+        parsed = parse(line)
+        if parsed is None:
+            continue
+        key, data = parsed
+        if data is None:
+            dataset.pop(key, None)
+        else:
+            dataset[key] = data
     return dataset
