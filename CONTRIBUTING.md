@@ -23,3 +23,4 @@
 - Each branch is dedicated to only one feature at a time.
 - Feature branch should be closed after the pull request is accepted.
 - Requires aproval of at least two members to merge with experimental.
+- Naming convention: (feat / fix / chore): description. Example: "fix: 1 + 1 is no longer 2.1"
