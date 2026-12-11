@@ -6,6 +6,7 @@ import ctypes
 
 from io import TextIOWrapper , _WrappedBuffer
 from typing import IO
+from collections.abc import Callable
 
 
 from multiprocessing import  Condition, Process , Value
@@ -87,7 +88,7 @@ class Worker(Process):
     __end_task: Synchronized[bool]
 
 #lambdas
-    __file_list_parser = lambda x: [x, int(x.split("-", 2)[1]), x.rsplit("-", 1)[1]]
+    __file_list_parser: Callable[[str],list[str]] = lambda x: [x, x.split("-", 2)[1], x.rsplit("-", 1)[1]]
 
     def __init__(self, conditional , pending_act: Synchronized[bool], end_task: Synchronized[bool],
                  data_path:str = ARCHIVE_PATH, index_path:str = INDEX_PATH):
@@ -119,15 +120,15 @@ class Worker(Process):
             changes_done :bool = False
 
             files = os.listdir(self.__data_path)
-            segments = list[list[str|int]]([self.__file_list_parser(file) for file in files])
+            segments = list[list[str]]([self.__file_list_parser(file) for file in files])
             segments = sorted(segments, key=lambda x: x[1], reverse=False) #sorting by generation
 
-            current:list[str|int]|None = None
+            current:list[str]|None = None
             for segment in segments:
                 if current is None:
                     current = segment
                     continue
-                elif segment[1] == current[1]:
+                elif int(segment[1]) == int(current[1]):
                     current = self.__merge_segment(current, segment)
                     review = current
                     changes_done = True
@@ -135,8 +136,8 @@ class Worker(Process):
                     current = segment
 
 
-    def __merge_segment(self, segment_1:list[str|int], segment_2:list[str|int])->list[str|int]|None:
-        next_gen = segment_1[1] + 1
+    def __merge_segment(self, segment_1:list[str], segment_2:list[str])->list[str]|None:
+        next_gen = int(segment_1[1]) + 1
         segment_number = max(int(segment_1[2]), int(segment_2[2]))
         reverse: bool = segment_number == int(segment_1[2]) # segment 2 earlier than 1
         which_file: int = 1
@@ -168,7 +169,7 @@ class Worker(Process):
 
         self.__finalize__files(tmp, segment_1[0], segment_2[0], index_tmp, next_gen, new_file_name)
 
-        ret: list[str|int] = [new_file_name, next_gen, new_file_name.rsplit("-", 1)[1]]
+        ret: list[str] = [new_file_name, new_file_name.split("-",2)[1], new_file_name.rsplit("-", 1)[1]]
         return ret
 
 
