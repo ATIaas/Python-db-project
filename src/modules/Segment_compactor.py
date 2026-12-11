@@ -1,7 +1,12 @@
-import multiprocessing
+import ctypes
 import os
 import tempfile
+import ctypes
+from io import TextIOWrapper , _WrappedBuffer
+
+
 from multiprocessing import  Condition, Process , Value
+from multiprocessing.sharedctypes import Synchronized
 
 
 from .parse import parse
@@ -31,23 +36,19 @@ class SegmentCompactor:
     __pending_action = Value('b', False)
     __end_task = Value('b', False)
 
-#lambdas
-    __file_list_parser = lambda x: [x, int(x.split("-", 2)[1]), x.rsplit("-", 1)[1]]
 
 
-
-    def __init__(self, data_path:str = ARCHIVE_PATH, index_path:str = INDEX_PATH):
+    def __init__(self, data_path:str = ARCHIVE_PATH, index_path:str = INDEX_PATH)->None:
         self.__data_path: str = data_path
         self.__index_path: str = index_path
         self.__pending_action.value = True
         self.__end_task.value = False
 
-        self.__thread = Process(target=Worker(),
-                                args=(self.__condition_lock, self.__end_task, self.__data_path, self.__index_path))
+        self.__thread = Worker(self.__condition_lock, self.__end_task, self.__data_path, self.__index_path)
 
 
 
-    def __del__(self):
+    def __del__(self)->None:
         self.__end_task.value = True
         self.__thread.join()
 
@@ -67,7 +68,7 @@ class SegmentCompactor:
 
 
 
-class Worker:
+class Worker(Process):
 #constants
     MIN_LINES_PER_INDEX:int = 10
     MAX_INDEXES:int = 3
@@ -79,50 +80,47 @@ class Worker:
 
 
 # flags
-    __pending_action: bool
-    __end_task: bool
+    __pending_action: Synchronized[bool]
+    __end_task: Synchronized[bool]
 
 #lambdas
     __file_list_parser = lambda x: [x, int(x.split("-", 2)[1]), x.rsplit("-", 1)[1]]
 
-    def __init__(self): pass ;
-
-
-    def __call__(self, conditional , pending_act: bool, end_task: bool,
-                 data_path:str = ARCHIVE_PATH, index_path:str = INDEX_PATH):
+    def __init__(self, conditional , pending_act: Synchronized[bool], end_task: Synchronized[bool],
+                 data_path:str = ARCHIVE_PATH, index_path:str = INDEX_PATH)->None:
         self.__data_path: str = data_path
         self.__index_path: str = index_path
         self.__condition_lock = conditional
-        self.__pending_action = True
-        self.__end_task = False
+        self.__pending_action = pending_act
+        self.__end_task = end_task
 
         self.__work()
 
 #thread main function
-    def __work(self):
+    def __work(self)->None:
         self.__condition_lock.acquire()
         while not self.__end_task:
-            self.__condition_lock.wait_for(lambda: self.__pending_action or self.__end_task)
+            self.__condition_lock.wait_for(lambda: self.__pending_action.value or self.__end_task.value)
             if self.__end_task:
                 continue # skips to end of loop
             self.__check_files()
-            self.__pending_action = False
+            self.__pending_action.value = False
         self.__condition_lock.release()
 
 
 #thread subfunctions
-    def __check_files(self):
+    def __check_files(self) -> None:
         changes_done :bool = True
         while changes_done: # I don't like this while but not sure how to make it without *ptr
             changes_done :bool = False
 
             files = os.listdir(self.__data_path)
-            segments = list[str](map(self.__file_list_parser, files))
+            segments = list[list[str|int]]([self.__file_list_parser(file) for file in files])
             segments = sorted(segments, key=lambda x: x[1], reverse=False) #sorting by generation
 
-            current:list|None = None
+            current:list[str|int]|None = None
             for segment in segments:
-                if current == None:
+                if current is None:
                     current = segment
                     continue
                 elif segment[1] == current[1]:
@@ -133,7 +131,7 @@ class Worker:
                     current = segment
 
 
-    def __merge_segment(self, segment_1, segment_2)->list|None:
+    def __merge_segment(self, segment_1:list[str|int], segment_2:list[str|int])->list[str|int]|None:
         next_gen = segment_1[1] + 1
         segment_number = max(int(segment_1[2]), int(segment_2[2]))
         reverse: bool = segment_number == int(segment_1[2]) # segment 2 earlier than 1
@@ -171,7 +169,9 @@ class Worker:
 
 
 # AUX functions
-    def __write_temp_file(self, tmp_f, f1, f2, reverse:bool) -> dict[str, int]:
+    def __write_temp_file(self, tmp_f: TextIOWrapper[_WrappedBuffer],
+                          f1 : TextIOWrapper[_WrappedBuffer], f2 : TextIOWrapper[_WrappedBuffer]
+                          , reverse:bool) -> dict[str, int]:
         """
         :param tmp_f: TextIOWrapper[_WrappedBuffer] (aka opened file)
         :param f1: TextIOWrapper[_WrappedBuffer] (aka opened file)
@@ -200,8 +200,21 @@ class Worker:
                     file_2_empty = True
                 else:
                     tuple_f2 = parse(line_f2)
+            if (tuple_f1 == None and not file_1_empty) or (tuple_f2 == None and not file_2_empty):
+                continue
 
-            if tuple_f1[0] < tuple_f2[0]:
+            #one file is empty
+            if file_1_empty:
+                tmp_f.write(line_f2 + "\n")
+                writen_key = tuple_f2[0]
+                tuple_f2 = None
+            elif file_2_empty:
+                tmp_f.write(line_f1 + "\n")
+                writen_key = tuple_f1[0]
+                tuple_f1 = None
+
+            # different keys
+            elif tuple_f1[0] < tuple_f2[0]:
                 tmp_f.write(line_f1 + "\n")
                 writen_key = tuple_f1[0]
                 tuple_f1 = None
@@ -210,6 +223,7 @@ class Worker:
                 writen_key = tuple_f2[0]
                 tuple_f2 = None
 
+            #same key
             elif tuple_f1[0] == tuple_f2[0]:
                 if tuple_f1[1] == tuple_f2[1]:
                     tmp_f.write(line_f1 + "\n")
@@ -235,7 +249,7 @@ class Worker:
 
 
     def __trim_index(self, index: dict[str, int], generation: int ) -> dict[str, int]:
-        max_index = self.MAX_INDEXES + self.INDEX_GAIN_PER_GEN * generation ;
+        max_index = self.MAX_INDEXES + self.INDEX_GAIN_PER_GEN * generation
 
         if len(index) <= max_index:
             return index
@@ -253,7 +267,7 @@ class Worker:
         return new_index
 
 
-    def __write_temp_index(self, tmp_f, index: dict[str, int], generation:int) -> None:
+    def __write_temp_index(self, tmp_f : TextIOWrapper[_WrappedBuffer] , index: dict[str, int], generation:int) -> None:
         index = self.__trim_index(index, generation)
         for key in sorted(index.keys()):
             tmp_f.write(f"{key}:{index[key]}\n")
