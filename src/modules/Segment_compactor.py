@@ -1,11 +1,10 @@
 import ctypes
 import os
 import tempfile
-import ctypes
 
 
 from io import TextIOWrapper , _WrappedBuffer
-from typing import IO
+from typing import IO, cast
 from collections.abc import Callable
 
 
@@ -91,7 +90,7 @@ class Worker(Process):
     __file_list_parser: Callable[[str],list[str]] = lambda x: [x, x.split("-", 2)[1], x.rsplit("-", 1)[1]]
 
     def __init__(self, conditional , pending_act: Synchronized[bool], end_task: Synchronized[bool],
-                 data_path:str = ARCHIVE_PATH, index_path:str = INDEX_PATH):
+                 data_path:str = ARCHIVE_PATH, index_path:str = INDEX_PATH)->None:
         super().__init__()
         self.__data_path: str = data_path
         self.__index_path: str = index_path
@@ -117,7 +116,7 @@ class Worker(Process):
     def __check_files(self) -> None:
         changes_done :bool = True
         while changes_done: # I don't like this while but not sure how to make it without *ptr
-            changes_done :bool = False
+            changes_done = False
 
             files = os.listdir(self.__data_path)
             segments = list[list[str]]([self.__file_list_parser(file) for file in files])
@@ -211,15 +210,22 @@ class Worker(Process):
             #one file is empty
             if file_1_empty:
                 tmp_f.write(line_f2 + "\n")
+                tuple_f2 = cast(tuple[str, str | None], tuple_f2)
                 writen_key = tuple_f2[0]
                 tuple_f2 = None
+                continue
             elif file_2_empty:
                 tmp_f.write(line_f1 + "\n")
+                tuple_f1 = cast(tuple[str, str | None], tuple_f1)
                 writen_key = tuple_f1[0]
                 tuple_f1 = None
+                continue
+
+            tuple_f1 = cast(tuple[str, str | None], tuple_f1)
+            tuple_f2 = cast(tuple[str, str | None], tuple_f2)
 
             # different keys
-            elif tuple_f1[0] < tuple_f2[0]:
+            if tuple_f1[0] < tuple_f2[0]:
                 tmp_f.write(line_f1 + "\n")
                 writen_key = tuple_f1[0]
                 tuple_f1 = None
@@ -321,7 +327,6 @@ class Worker(Process):
         if generation > 1:
             unlink_file(os.path.join(INDEX_PATH, segment_1))
             unlink_file(os.path.join(INDEX_PATH, segment_2))
-
 
 
 

@@ -1,7 +1,7 @@
 import os
 import tempfile
 
-from Segment_compactor import SegmentCompactor
+from .Segment_compactor import SegmentCompactor
 
 SPATH = "src/db_segments"
 
