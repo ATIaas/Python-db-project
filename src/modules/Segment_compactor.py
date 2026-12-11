@@ -2,7 +2,10 @@ import ctypes
 import os
 import tempfile
 import ctypes
+
+
 from io import TextIOWrapper , _WrappedBuffer
+from typing import IO
 
 
 from multiprocessing import  Condition, Process , Value
@@ -138,9 +141,9 @@ class Worker(Process):
         which_file: int = 1
 
         try:
-            file_1 = open(os.path.join(self.__data_path, segment_1[0]), "r")
+            file_1 = open(os.path.join(self.__data_path, segment_1[0]), 'r')
             which_file += 1
-            file_2 = open(os.path.join(self.__data_path, segment_2[0]), "r")
+            file_2 = open(os.path.join(self.__data_path, segment_2[0]), 'r')
         except FileNotFoundError:
             if which_file == 1:
                 return segment_2
@@ -170,8 +173,8 @@ class Worker(Process):
 
 # AUX functions
     def __write_temp_file(self, tmp_f: TextIOWrapper[_WrappedBuffer],
-                          f1 : TextIOWrapper[_WrappedBuffer], f2 : TextIOWrapper[_WrappedBuffer]
-                          , reverse:bool) -> dict[str, int]:
+                          f1 : TextIOWrapper[_WrappedBuffer]|IO[str], f2 : TextIOWrapper[_WrappedBuffer]|IO[str],
+                          reverse:bool) -> dict[str, int]:
         """
         :param tmp_f: TextIOWrapper[_WrappedBuffer] (aka opened file)
         :param f1: TextIOWrapper[_WrappedBuffer] (aka opened file)
