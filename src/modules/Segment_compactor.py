@@ -1,7 +1,7 @@
 import ctypes
 import os
 import tempfile
-
+import threading
 
 from io import TextIOWrapper , _WrappedBuffer
 from typing import IO, cast
@@ -10,6 +10,7 @@ from collections.abc import Callable
 
 from multiprocessing import  Condition, Process , Value
 from multiprocessing.sharedctypes import Synchronized
+from multiprocessing import synchronize
 
 
 from .parse import parse
@@ -89,7 +90,7 @@ class Worker(Process):
 #lambdas
     __file_list_parser: Callable[[str],list[str]] = lambda x: [x, x.split("-", 2)[1], x.rsplit("-", 1)[1]]
 
-    def __init__(self, conditional , pending_act: Synchronized[bool], end_task: Synchronized[bool],
+    def __init__(self, conditional: synchronize.Condition, pending_act: Synchronized[bool], end_task: Synchronized[bool],
                  data_path:str = ARCHIVE_PATH, index_path:str = INDEX_PATH)->None:
         super().__init__()
         self.__data_path: str = data_path
