@@ -44,7 +44,7 @@ class SegmentCompactor:
         self.__pending_action.value = True
         self.__end_task.value = False
 
-        self.__thread = Worker(self.__condition_lock, self.__end_task, self.__data_path, self.__index_path)
+        self.__thread = Worker(self.__condition_lock, self.__pending_action ,self.__end_task, self.__data_path, self.__index_path)
 
 
 
@@ -164,7 +164,7 @@ class Worker(Process):
 
         self.__finalize__files(tmp, segment_1[0], segment_2[0], index_tmp, next_gen, new_file_name)
 
-        ret: list = [new_file_name, next_gen, new_file_name.rsplit("-", 1)[1]]
+        ret: list[str|int] = [new_file_name, next_gen, new_file_name.rsplit("-", 1)[1]]
         return ret
 
 
