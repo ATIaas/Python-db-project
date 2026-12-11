@@ -57,7 +57,7 @@ class SegmentCompactor:
 
 
 # public method
-    def notify_changes(self):
+    def notify_changes(self)->None:
         self.__pending_action.value = True
         if self.__condition_lock.acquire(block=False):
             self.__condition_lock.notify()
@@ -90,7 +90,8 @@ class Worker(Process):
     __file_list_parser = lambda x: [x, int(x.split("-", 2)[1]), x.rsplit("-", 1)[1]]
 
     def __init__(self, conditional , pending_act: Synchronized[bool], end_task: Synchronized[bool],
-                 data_path:str = ARCHIVE_PATH, index_path:str = INDEX_PATH)->None:
+                 data_path:str = ARCHIVE_PATH, index_path:str = INDEX_PATH):
+        super().__init__()
         self.__data_path: str = data_path
         self.__index_path: str = index_path
         self.__condition_lock = conditional
