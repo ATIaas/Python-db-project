@@ -57,6 +57,25 @@ pytest tests.py
 
 What the client asked for is in [backlog.md](backlog.md).
 
+## segment generation and merger
+
+- First we save new actions in an active segment
+- Once the active segments reaches a pre-determined length:
+    - we order the segment alphabetically by keys
+    - then archive it as a completed segment of gen-0
+- After that we run a class object inheriting from Process to asynchronously and memory safely conjoin segments
+    - to ensure minimal memory impact we read the segments line by line instead of a mass dump
+    - when two segments have the exact same key we resolve the conflict prioritizing the later segments
+        - we write nothing if the newer one delete while the older sets
+    - we write each new consolidated line to a temp file
+    - once every predetermined number of lines we create a candidate index
+    - that then gets shorten by the number of indexes allowed per generation to become the actual segment index
+    - once that is then we save the temp files for the index and data:
+        - the names will be gen+1-newest segment number
+    - finally we clean up the old files
+          - unlinking the 2 data files
+          - and unlinking 2 index files if gen>0   
+
 ## Group members
 
 - Kevin Yicheng Zhang
